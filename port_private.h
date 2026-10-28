@@ -178,6 +178,7 @@ struct port {
 	int red_port_active; /* pre-BMCA HACK */
 	struct port *red_slave[2];          /* used by red_master */
 	struct interface *red_master_iface; /* used by red_slave */
+	const char *red_master_name;        /* used by red_slave */
 	struct port *red_master_port;       /* used by red_slave */
 	struct port *red_pair_port;         /* used by red_slave */
 	struct port *red_dispatch_port;     /* used in clock poll */

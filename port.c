@@ -739,9 +739,14 @@ int red_hsr_port(struct port *p)
 	return (p->redundancy == RED_HSR);
 }
 
+int red_prp_port(struct port *p)
+{
+	return (p->redundancy == RED_PRP);
+}
+
 int red_port(struct port *p)
 {
-	return red_hsr_port(p);
+	return red_hsr_port(p) || red_prp_port(p);
 }
 
 static int peer_prepare_and_send(struct port *p, struct ptp_message *msg,
@@ -3368,11 +3373,11 @@ static enum fsm_event bc_event(struct port *p, int fd_index)
 	switch (fd_index) {
 	case FD_ANNOUNCE_TIMER:
 	case FD_SYNC_RX_TIMER:
-		/* For HSR, track missed SYNC messages per-leg. The missed
-		 * SYNC count is used as a quality indicator in the BMCA to
-		 * determine which redundant leg should be the active slave.
+		/* For HSR and PRP, track missed SYNC messages per-leg. The
+		 * missed SYNC count is used as a quality indicator in the BMCA
+		 * to determine which redundant leg should be the active slave.
 		 */
-		if (fd_index == FD_SYNC_RX_TIMER && red_hsr_port(p))
+		if (fd_index == FD_SYNC_RX_TIMER && red_port(p))
 		{
 			p->red_rx_sync_missed++;
 			if (p->best)
@@ -4013,6 +4018,63 @@ static int port_redundancy_slave_setup(struct port *red_slave)
 	return 0;
 }
 
+static int port_redundancy_prp_setup(struct port *sl)
+{
+	struct port *p;
+
+	sl->red_master_port = NULL;
+	sl->red_pair_port = NULL;
+
+	if (sl->red_port_lanid < 0 || !sl->red_master_name) {
+		pr_err("%s: PRP requires redundancy_master_interface and "
+		       "redundancy_slave_number", sl->log_name);
+		return -1;
+	}
+
+	for (p = clock_first_port(sl->clock); p; p = LIST_NEXT(p, list)) {
+		if (p == sl)
+			continue;
+
+		if (!strcmp(interface_name(p->iface), sl->red_master_name)) {
+			pr_err("%s: PRP interface %s must not be a ptp4l port",
+			       sl->log_name, sl->red_master_name);
+			return -1;
+		}
+
+		if (p->redundancy != RED_PRP || !p->red_master_name ||
+		    strcmp(p->red_master_name, sl->red_master_name))
+			continue;
+
+		if (p->red_port_lanid == sl->red_port_lanid) {
+			pr_err("%s: %s has the same redundancy_slave_number",
+			       sl->log_name, interface_name(p->iface));
+			return -1;
+		}
+
+		if (sl->red_pair_port) {
+			pr_err("%s: more than two ports on PRP interface %s",
+			       sl->log_name, sl->red_master_name);
+			return -1;
+		}
+
+		sl->red_pair_port = p;
+	}
+
+	if (!sl->red_pair_port) {
+		pr_err("%s: no paired port on PRP interface %s",
+		       sl->log_name, sl->red_master_name);
+		return -1;
+	}
+
+	pr_info("PRP %s slave%d %s (port %d): paired slave%d %s",
+		sl->red_master_name, sl->red_port_lanid + 1,
+		interface_name(sl->iface), portnum(sl),
+		sl->red_pair_port->red_port_lanid + 1,
+		interface_name(sl->red_pair_port->iface));
+
+	return 0;
+}
+
 int port_redundancy_setup(struct port *port)
 {
 	int err;
@@ -4022,7 +4084,9 @@ int port_redundancy_setup(struct port *port)
 
 	/* This is a red port */
 
-	if (port->red_port_lanid >= 0) {
+	if (port->redundancy == RED_PRP) {
+		err = port_redundancy_prp_setup(port);
+	} else if (port->red_port_lanid >= 0) {
 		/* red slave */
 		err = port_redundancy_slave_setup(port);
 	} else {
@@ -4096,13 +4160,14 @@ struct port *port_open(const char *phc_device,
 	name = config_get_string(cfg, interface_name(interface),
 				 "redundancy_master_interface");
 	if (name) {
+		p->red_master_name = name;
 		STAILQ_FOREACH(iface, &cfg->interfaces, list) {
 			if (!strncmp(name, interface_name(iface), MAX_IFNAME_SIZE)) {
 				p->red_master_iface = iface;
 				break;
 			}
 		}
-		if (!p->red_master_iface) {
+		if (!p->red_master_iface && p->redundancy != RED_PRP) {
 			pr_err("Can't find red master interface for %s",
 			       interface_name(interface));
 			goto err_port;
