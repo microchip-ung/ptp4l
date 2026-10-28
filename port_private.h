@@ -36,6 +36,8 @@ enum syfu_state {
 	SF_HAVE_FUP,
 };
 
+#define RED_SYNC_RECEIPT_TIMEOUT 3
+
 enum red_type {
 	RED_NONE,
 	RED_HSR,

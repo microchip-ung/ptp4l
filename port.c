@@ -2035,6 +2035,8 @@ int port_initialize(struct port *p)
 	p->ignore_source_id        = config_get_int(cfg, p->name, "ignore_source_id");
 	p->announceReceiptTimeout  = config_get_int(cfg, p->name, "announceReceiptTimeout");
 	p->syncReceiptTimeout      = config_get_int(cfg, p->name, "syncReceiptTimeout");
+	if (red_slave_port(p) && !p->syncReceiptTimeout)
+		p->syncReceiptTimeout = RED_SYNC_RECEIPT_TIMEOUT;
 	p->transportSpecific       = config_get_int(cfg, p->name, "transportSpecific");
 	p->transportSpecific     <<= 4;
 	p->match_transport_specific = !config_get_int(cfg, p->name, "ignore_transport_specific");
