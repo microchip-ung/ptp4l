@@ -337,6 +337,9 @@ enum port_state ptp_slave_fsm(enum port_state state, enum fsm_event event,
 		case EV_MASTER_CLOCK_SELECTED:
 			next = PS_SLAVE;
 			break;
+		case EV_RS_PASSIVE_SLAVE:
+			next = PS_PASSIVE_SLAVE;
+			break;
 		default:
 			break;
 		}
@@ -379,8 +382,14 @@ enum port_state ptp_slave_fsm(enum port_state state, enum fsm_event event,
 		case EV_FAULT_DETECTED:
 			next = PS_FAULTY;
 			break;
+		case EV_ANNOUNCE_RECEIPT_TIMEOUT_EXPIRES:
+		case EV_RS_MASTER:
+		case EV_RS_GRAND_MASTER:
+		case EV_RS_PASSIVE:
+			next = PS_LISTENING;
+			break;
 		case EV_RS_SLAVE:
-			next = PS_SLAVE;
+			next = PS_UNCALIBRATED;
 			break;
 		default:
 			break;
