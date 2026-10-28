@@ -186,7 +186,7 @@ enum port_state bmc_state_decision(struct clock *c, struct port *r,
 		return PS_SLAVE; /*S1*/
 	}
 
-	if (red_slave_port(r)) {
+	if (red_slave_port(r) && red_pair_port(r) == clock_best_port(c)) {
 		/* The clock best foreign master was elected on the paired
 		 * redundant slave port, not this one. That port will be
 		 * assigned PS_SLAVE. This port must become PASSIVE_SLAVE

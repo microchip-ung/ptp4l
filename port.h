@@ -394,6 +394,7 @@ int red_hsr_master_port(struct port *port);
 int red_slave_port(struct port *port);
 int red_hsr_slave_port(struct port *port);
 int red_port_quality(struct port *port);
+struct port *red_pair_port(struct port *p);
 struct port *port_get_dispatch_port(struct port *p);
 void port_release_dispatch_port(struct port *orig, struct port *p);
 const char *port_name(struct port *p);

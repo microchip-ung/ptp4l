@@ -243,8 +243,14 @@ enum port_state ptp_fsm(enum port_state state, enum fsm_event event, int mdiff)
 		case EV_SYNC_RECEIPT_TIMEOUT_EXPIRES:
 			next = PS_UNCALIBRATED;
 			break;
+		case EV_RS_MASTER:
+			next = PS_PRE_MASTER;
+			break;
 		case EV_RS_GRAND_MASTER:
 			next = PS_GRAND_MASTER;
+			break;
+		case EV_RS_PASSIVE:
+			next = PS_PASSIVE;
 			break;
 		default:
 			break;

@@ -4517,3 +4517,8 @@ int red_port_quality(struct port *port)
 {
 	return port ? port->red_rx_sync_missed : 0;
 }
+
+struct port *red_pair_port(struct port *p)
+{
+	return red_slave_port(p) ? p->red_pair_port : NULL;
+}
