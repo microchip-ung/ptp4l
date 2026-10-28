@@ -2397,9 +2397,7 @@ void process_delay_resp(struct port *p, struct ptp_message *m)
 
 int process_follow_up(struct port *p, struct ptp_message *m)
 {
-	struct foreign_clock *fc;
 	enum syfu_event event;
-	int accept = 0;
 
 	switch (p->state) {
 	case PS_INITIALIZING:
@@ -2418,21 +2416,9 @@ int process_follow_up(struct port *p, struct ptp_message *m)
 	}
 
 	if (check_source_identity(p, m)) {
-		if (red_slave_port(p)) {
-			/* Maybe it is from a different port on the same
-			 * master clock
-			 */
-			LIST_FOREACH(fc, &p->foreign_masters, list) {
-				if (msg_source_equal(m, fc)) {
-					accept = 1;
-					break;
-				}
-			}
-			if (!accept)
-				return -1;
-		} else {
+		if (!red_slave_port(p) || !p->best ||
+		    !msg_source_equal(m, p->best))
 			return -1;
-		}
 	}
 
 	if (p->follow_up_info) {
@@ -2895,9 +2881,7 @@ void process_pdelay_resp_fup(struct port *p, struct ptp_message *m)
 
 int process_sync(struct port *p, struct ptp_message *m)
 {
-	struct foreign_clock *fc;
 	enum syfu_event event;
-	int accept = 0;
 
 	switch (p->state) {
 	case PS_INITIALIZING:
@@ -2916,21 +2900,9 @@ int process_sync(struct port *p, struct ptp_message *m)
 	}
 
 	if (check_source_identity(p, m)) {
-		if (red_slave_port(p)) {
-			/* Maybe it is from a different port on the same
-			 * master clock
-			 */
-			LIST_FOREACH(fc, &p->foreign_masters, list) {
-				if (msg_source_equal(m, fc)) {
-					accept = 1;
-					break;
-				}
-			}
-			if (!accept)
-				return -1;
-		} else {
+		if (!red_slave_port(p) || !p->best ||
+		    !msg_source_equal(m, p->best))
 			return -1;
-		}
 	}
 
 	if (!msg_unicast(m) &&
