@@ -1665,7 +1665,7 @@ static int port_pdelay_request(struct port *p)
 		goto out;
 	}
 
-	if (!red_port(p)) {
+	if (!red_hsr_slave_port(p)) {
 		if (msg_sots_missing(msg)) {
 			pr_err("missing timestamp on transmitted peer delay request");
 			goto out;
@@ -1798,7 +1798,7 @@ int port_tx_announce(struct port *p, struct address *dst, uint16_t sequence_id)
 		pr_err("%s: append time zones failed", p->log_name);
 	}
 
-	if (red_slave_port(p))
+	if (red_hsr_slave_port(p))
 		msg->redinfo.io_port = (DIRECTED_TX | BIT(p->red_port_lanid));
 
 	err = port_prepare_and_send(p, msg, TRANS_GENERAL);
@@ -1869,7 +1869,7 @@ int port_tx_sync(struct port *p, struct address *dst, uint16_t sequence_id)
 		msg->header.logMessageInterval = 0x7f;
 	}
 
-	if (red_slave_port(p))
+	if (red_hsr_slave_port(p))
 		msg->redinfo.io_port = (DIRECTED_TX | BIT(p->red_port_lanid));
 
 	err = port_prepare_and_send(p, msg, event);
@@ -1910,7 +1910,7 @@ int port_tx_sync(struct port *p, struct address *dst, uint16_t sequence_id)
 		goto out;
 	}
 
-	if (red_slave_port(p)) {
+	if (red_hsr_slave_port(p)) {
 		/* Directed send follow-up to port A */
 		memset(&fup->redinfo, 0, sizeof(fup->redinfo));
 		fup->redinfo.io_port = (DIRECTED_TX | BIT(p->red_port_lanid));
@@ -2071,7 +2071,7 @@ int port_initialize(struct port *p)
 		}
 	}
 
-	if (!red_port(p) || red_hsr_master_port(p)) {
+	if (!red_hsr_slave_port(p)) {
 		if (transport_open(p->trp, p->iface, &p->fda, p->timestamping))
 			goto no_tropen;
 	} else {
@@ -2809,7 +2809,7 @@ int process_pdelay_resp(struct port *p, struct ptp_message *m)
 	 * early, before the "multiple peer responses" check, by
 	 * verifying the requestingPortIdentity matches this port.
 	 */
-	if (red_port(p) && p->peer_delay_req &&
+	if (red_hsr_port(p) && p->peer_delay_req &&
 	    !pid_eq(&m->pdelay_resp.requestingPortIdentity,
 		    &p->portIdentity)) {
 		pr_debug("%s: dropping cross-leg pdelay_resp from %s",
@@ -2861,7 +2861,7 @@ int process_pdelay_resp(struct port *p, struct ptp_message *m)
 	}
 	msg_get(m);
 	p->peer_delay_resp = m;
-	if (red_port(p))
+	if (red_hsr_port(p))
 		red_port_peer_delay(p);
 	else
 		port_peer_delay(p);
@@ -2880,7 +2880,7 @@ void process_pdelay_resp_fup(struct port *p, struct ptp_message *m)
 
 	msg_get(m);
 	p->peer_delay_fup = m;
-	if (red_port(p))
+	if (red_hsr_port(p))
 		red_port_peer_delay(p);
 	else
 		port_peer_delay(p);
@@ -3709,7 +3709,7 @@ int port_prepare_and_send(struct port *p, struct ptp_message *msg,
 		return -1;
 	}
 
-	if (red_slave_port(p)) {
+	if (red_hsr_slave_port(p)) {
 		struct redundancy_info *r = &msg->redinfo;
 		const char *type_str = msg_type_string(msg_type(msg));
 		const char *leg = (r->io_port & RED_PORT_A) ? "A" :
