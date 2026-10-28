@@ -1442,14 +1442,14 @@ static void port_synchronize(struct port *p,
 	enum servo_state state, last_state;
 	tmv_t t1, t1c, t2, c1, c2;
 
+	if (port_set_sync_rx_tmo(p) < 0) {
+		pr_err("Failed to set sync rx timeout timer: %s", strerror(errno));
+	}
+
 	if (p->state == PS_PASSIVE_SLAVE) {
 		pr_debug("port %hu: PASSIVE SLAVE not allowed to sync",
 			 portnum(p));
 		return;
-	}
-
-	if (port_set_sync_rx_tmo(p) < 0) {
-		pr_err("Failed to set sync rx timeout timer: %s", strerror(errno));
 	}
 
 	t1 = timestamp_to_tmv(origin_ts);
@@ -3114,8 +3114,9 @@ static void port_p2p_transition(struct port *p, enum port_state next)
 		port_set_announce_tmo(p);
 		break;
 	case PS_PASSIVE_SLAVE:
-		pr_debug("%s PSLAVE: %s: nothing to do ?",
-			p->name, __func__);
+		port_set_announce_tmo(p);
+		if (red_port(p))
+			port_set_sync_rx_tmo(p);
 		break;
 	};
 }
@@ -3379,6 +3380,7 @@ static enum fsm_event bc_event(struct port *p, int fd_index)
 		 */
 		if (fd_index == FD_SYNC_RX_TIMER && red_port(p))
 		{
+			port_clr_tmo(p->fda.fd[FD_SYNC_RX_TIMER]);
 			p->red_rx_sync_missed++;
 			if (p->best)
 				fc_clear(p->best);
