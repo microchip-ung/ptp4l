@@ -2193,14 +2193,14 @@ static int update_current_master(struct port *p, struct ptp_message *m)
 	if (!msg_source_equal(m, fc))
 		return add_foreign_master(p, m);
 
-	if (p->state != PS_PASSIVE) {
+	if (p->state != PS_PASSIVE && p->state != PS_PASSIVE_SLAVE) {
 		tds.currentUtcOffset = m->announce.currentUtcOffset;
 		tds.flags = m->header.flagField[1];
 		tds.timeSource = m->announce.timeSource;
 		clock_update_time_properties(p->clock, tds);
 		power_profile_extract_inaccuracy(p, m);
 	}
-	if (p->path_trace_enabled) {
+	if (p->path_trace_enabled && p->state != PS_PASSIVE_SLAVE) {
 		ptt = (struct path_trace_tlv *) m->announce.suffix;
 		dad = clock_parent_ds(p->clock);
 		memcpy(dad->ptl, ptt->cid, ptt->length);
