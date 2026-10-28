@@ -3356,6 +3356,7 @@ static enum fsm_event bc_event(struct port *p, int fd_index)
 		{
 			port_clr_tmo(p->fda.fd[FD_SYNC_RX_TIMER]);
 			p->red_rx_sync_missed++;
+			p->service_stats.sync_timeout++;
 			if (p->best)
 				fc_clear(p->best);
 
