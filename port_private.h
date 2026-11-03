@@ -185,7 +185,12 @@ struct port {
 	struct port *red_pair_port;         /* used by red_slave */
 	struct port *red_dispatch_port;     /* used in clock poll */
 	int red_rx_sync_missed;
+	int red_rx_sync_good;
+	int red_sync_recovery;
+	bool red_state_decision;
 };
+
+enum fsm_event red_state_decision_event(struct port *p, enum fsm_event event);
 
 #define portnum(p) (p->portIdentity.portNumber)
 

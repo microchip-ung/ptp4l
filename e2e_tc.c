@@ -177,6 +177,7 @@ enum fsm_event e2e_event(struct port *p, int fd_index)
 		}
 		if (dup) {
 			process_sync(p, dup);
+			event = red_state_decision_event(p, event);
 		}
 		break;
 	case DELAY_REQ:
@@ -199,6 +200,7 @@ enum fsm_event e2e_event(struct port *p, int fd_index)
 		}
 		if (dup) {
 			process_follow_up(p, dup);
+			event = red_state_decision_event(p, event);
 		}
 		break;
 	case DELAY_RESP:

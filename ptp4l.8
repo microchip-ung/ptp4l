@@ -429,6 +429,11 @@ The transport specific field. Must be in the range 0 to 255.
 The default is 0.
 
 .TP
+.B redundancy_sync_recovery
+The number of Syncs a redundant leg has to receive in a row after a Sync
+timeout before it is considered healthy again. The default is 8.
+
+.TP
 .B tsproc_mode
 Select the time stamp processing mode used to calculate offset and delay.
 Possible values are filter, raw, filter_weight, raw_weight. Raw modes perform

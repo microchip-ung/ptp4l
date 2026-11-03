@@ -143,14 +143,12 @@ enum port_state bmc_state_decision(struct clock *c, struct port *r,
 				   int (*compare)(struct dataset *a, struct dataset *b, int a_qual, int b_qual))
 {
 	struct dataset *clock_ds, *clock_best, *port_best;
-	int res, best_fc_port_qual = 0, port_qual = 0;
+	int res;
 	enum port_state ps;
 
 	clock_ds = clock_default_ds(c);
 	clock_best = clock_best_foreign(c);
-	best_fc_port_qual = red_port_quality(clock_best_port(c));
 	port_best = port_best_foreign(r);
-	port_qual = red_port_quality(r);
 	ps = port_state(r);
 
 	if (ps == PS_FAULTY)
@@ -196,7 +194,7 @@ enum port_state bmc_state_decision(struct clock *c, struct port *r,
 		return PS_PASSIVE_SLAVE;
 	}
 
-	res = dscmp(clock_best, port_best, best_fc_port_qual, port_qual);
+	res = dscmp(clock_best, port_best, 0, 0);
 	if (res == A_BETTER_TOPO) {
 		return PS_PASSIVE; /*P2*/
 	} else {

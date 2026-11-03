@@ -493,6 +493,7 @@ enum fsm_event relay_event(struct port *p, int fd_index)
 	case SYNC:
 		if (dup) {
 			err = process_sync(p, dup);
+			event = red_state_decision_event(p, event);
 		}
 		if (!err && relay_fwd_event(p, msg)) {
 			event = EV_FAULT_DETECTED;
@@ -515,6 +516,7 @@ enum fsm_event relay_event(struct port *p, int fd_index)
 	case FOLLOW_UP:
 		if (dup) {
 			err = process_follow_up(p, dup);
+			event = red_state_decision_event(p, event);
 		}
 		if (!err && relay_fwd_folup(p, msg)) {
 			event = EV_FAULT_DETECTED;

@@ -1432,6 +1432,31 @@ static void message_interval_request(struct port *p,
 	}
 }
 
+static void red_sync_received(struct port *p)
+{
+	if (!red_slave_port(p) || !p->red_rx_sync_missed)
+		return;
+
+	if (++p->red_rx_sync_good < p->red_sync_recovery)
+		return;
+
+	pr_info("%s: %d Syncs received, leg recovered",
+		p->log_name, p->red_rx_sync_good);
+	p->red_rx_sync_missed = 0;
+	p->red_rx_sync_good = 0;
+	p->red_state_decision = true;
+}
+
+enum fsm_event red_state_decision_event(struct port *p, enum fsm_event event)
+{
+	if (!p->red_state_decision)
+		return event;
+
+	p->red_state_decision = false;
+
+	return event == EV_NONE ? EV_STATE_DECISION_EVENT : event;
+}
+
 static void port_synchronize(struct port *p,
 			     uint16_t seqid,
 			     tmv_t ingress_ts,
@@ -1445,6 +1470,8 @@ static void port_synchronize(struct port *p,
 	if (port_set_sync_rx_tmo(p) < 0) {
 		pr_err("Failed to set sync rx timeout timer: %s", strerror(errno));
 	}
+
+	red_sync_received(p);
 
 	if (p->state == PS_PASSIVE_SLAVE) {
 		pr_debug("port %hu: PASSIVE SLAVE not allowed to sync",
@@ -2003,6 +2030,7 @@ void port_disable(struct port *p)
 	flush_last_sync(p);
 	flush_delay_req(p);
 	flush_peer_delay(p);
+	p->red_rx_sync_good = 0;
 
 	p->best = NULL;
 	free_foreign_masters(p);
@@ -2037,6 +2065,8 @@ int port_initialize(struct port *p)
 	p->syncReceiptTimeout      = config_get_int(cfg, p->name, "syncReceiptTimeout");
 	if (red_slave_port(p) && !p->syncReceiptTimeout)
 		p->syncReceiptTimeout = RED_SYNC_RECEIPT_TIMEOUT;
+	p->red_sync_recovery = config_get_int(cfg, p->name,
+					      "redundancy_sync_recovery");
 	p->transportSpecific       = config_get_int(cfg, p->name, "transportSpecific");
 	p->transportSpecific     <<= 4;
 	p->match_transport_specific = !config_get_int(cfg, p->name, "ignore_transport_specific");
@@ -3330,7 +3360,6 @@ static enum fsm_event bc_event(struct port *p, int fd_index)
 	struct ptp_message *raw = NULL;
 	int cnt, fd = p->fda.fd[fd_index], err;
 	struct port *red_master;
-	int orig_syfu_miss;
 
 	/* A FAULTY HSR slave port's timers may still appear ready from
 	 * stale poll() revents after port_disable() closed the fds
@@ -3356,6 +3385,7 @@ static enum fsm_event bc_event(struct port *p, int fd_index)
 		{
 			port_clr_tmo(p->fda.fd[FD_SYNC_RX_TIMER]);
 			p->red_rx_sync_missed++;
+			p->red_rx_sync_good = 0;
 			p->service_stats.sync_timeout++;
 			if (p->best)
 				fc_clear(p->best);
@@ -3606,10 +3636,8 @@ static enum fsm_event bc_event(struct port *p, int fd_index)
 
 	switch (msg_type(msg)) {
 	case SYNC:
-		orig_syfu_miss = p->red_rx_sync_missed;
 		process_sync(p, msg);
-		if (orig_syfu_miss && !p->red_rx_sync_missed)
-			event = EV_STATE_DECISION_EVENT;
+		event = red_state_decision_event(p, event);
 		break;
 	case DELAY_REQ:
 		if (process_delay_req(p, msg))
@@ -3624,10 +3652,8 @@ static enum fsm_event bc_event(struct port *p, int fd_index)
 			event = EV_FAULT_DETECTED;
 		break;
 	case FOLLOW_UP:
-		orig_syfu_miss = p->red_rx_sync_missed;
 		process_follow_up(p, msg);
-		if (orig_syfu_miss && !p->red_rx_sync_missed)
-			event = EV_STATE_DECISION_EVENT;
+		event = red_state_decision_event(p, event);
 		break;
 	case DELAY_RESP:
 		process_delay_resp(p, msg);
@@ -4490,9 +4516,37 @@ const char *port_name(struct port *p)
 	return p->name;
 }
 
-int red_port_quality(struct port *port)
+static bool red_leg_selected(struct port *p)
 {
-	return port ? port->red_rx_sync_missed : 0;
+	return p->state == PS_SLAVE || p->state == PS_UNCALIBRATED;
+}
+
+/*
+ * Compare the two legs of a redundant pair for the BMCA. The worse
+ * leg gets a non-zero quality. dscmp2() only uses it when both legs
+ * see the same grandmaster with the same stepsRemoved. A leg missing
+ * Sync loses to one that receives Sync. Otherwise a SLAVE or
+ * UNCALIBRATED leg wins over the other leg, normally PASSIVE_SLAVE
+ * or LISTENING, so the clock stays on its current leg. If neither
+ * applies, both are 0 and the sender portIdentity of the Announce,
+ * then the receiving port number, decides.
+ */
+void red_pair_quality(struct port *a, struct port *b, int *a_qual, int *b_qual)
+{
+	*a_qual = 0;
+	*b_qual = 0;
+
+	if (!a || !b || red_pair_port(a) != b)
+		return;
+
+	if (!a->red_rx_sync_missed != !b->red_rx_sync_missed) {
+		*a_qual = !!a->red_rx_sync_missed;
+		*b_qual = !!b->red_rx_sync_missed;
+		return;
+	}
+
+	*a_qual = !red_leg_selected(a) && red_leg_selected(b);
+	*b_qual = !red_leg_selected(b) && red_leg_selected(a);
 }
 
 struct port *red_pair_port(struct port *p)

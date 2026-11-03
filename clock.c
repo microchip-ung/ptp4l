@@ -2443,8 +2443,7 @@ static void handle_state_decision_event(struct clock *c)
 		if (!best) {
 			best = fc;
 		} else {
-			fc_qual = red_port_quality(piter);
-			best_qual = red_port_quality(best->port);
+			red_pair_quality(piter, best->port, &fc_qual, &best_qual);
 
 			res = dscmp(&fc->dataset, &best->dataset,
 				    fc_qual, best_qual);

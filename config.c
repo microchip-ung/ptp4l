@@ -325,6 +325,7 @@ struct config_item config_tab[] = {
 	PORT_ITEM_INT("redundancy", 0, 0, 2),
 	PORT_ITEM_STR("redundancy_master_interface", NULL),
 	PORT_ITEM_INT("redundancy_slave_number", 0, 0, 2),
+	PORT_ITEM_INT("redundancy_sync_recovery", 8, 1, 1024),
 	GLOB_ITEM_INT("ptp_minor_version", 1, 0, 1),
 	GLOB_ITEM_STR("refclock_sock_address", "/var/run/refclock.ptp.sock"),
 	GLOB_ITEM_STR("revisionData", ";;"),
