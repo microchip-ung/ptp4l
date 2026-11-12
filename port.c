@@ -4305,19 +4305,19 @@ struct port *port_open(const char *phc_device,
 	/* IEC/IEEE 61850-9-3 power profile compliance checks */
 	if (!port_is_uds(p) &&
 	    p->pwr.version == IEEE_C37_238_VERSION_2017) {
-		if (p->logAnnounceInterval != 0) {
+		if (config_get_int(cfg, p->name, "logAnnounceInterval") != 0) {
 			pr_warning("%s: power profile requires logAnnounceInterval 0",
 				   p->log_name);
 		}
-		if (p->logSyncInterval != 0) {
+		if (config_get_int(cfg, p->name, "logSyncInterval") != 0) {
 			pr_warning("%s: power profile requires logSyncInterval 0",
 				   p->log_name);
 		}
-		if (p->logMinPdelayReqInterval != 0) {
+		if (config_get_int(cfg, p->name, "logMinPdelayReqInterval") != 0) {
 			pr_warning("%s: power profile requires logMinPdelayReqInterval 0",
 				   p->log_name);
 		}
-		if (p->announceReceiptTimeout != 3) {
+		if (config_get_int(cfg, p->name, "announceReceiptTimeout") != 3) {
 			pr_warning("%s: power profile requires announceReceiptTimeout 3",
 				   p->log_name);
 		}
